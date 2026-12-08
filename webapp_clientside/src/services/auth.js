@@ -1,72 +1,113 @@
 /* eslint-env browser */
 import { reactive, readonly } from 'vue'
-import restaurantData from '@/data/Restaurant_Poisson_Sieux.json'
 
-// The localStorage role and router guards do not provide real security.
-const SESSION_KEY = 'matking-demo-session'
+const API_BASE = process.env.VUE_APP_API_URL || 'http://localhost:9000'
+
 const session = reactive({
   isAuthenticated: false,
   currentUser: null,
-  role: 'visitor'
+  role: 'visitor' // 'visitor' | 'customer' | 'admin'
 })
 
 export const authState = readonly(session)
-export const demoCustomers = restaurantData.Users.filter(user => user.user_type === 'Customer')
 
-function startSession(role, user) {
-  session.isAuthenticated = true
-  session.currentUser = user
-  session.role = role
+// Garde une promesse unique pour savoir quand la session initiale a été vérifiée
+let initialCheckPromise = null
 
-  try {
-    // Save only the role and ID; restore customer details from the JSON.
-    localStorage.setItem(SESSION_KEY, JSON.stringify({
-      role,
-      userId: role === 'customer' ? user.user_id : null
-    }))
-  } catch {
-    // If browser storage is disabled, the demo works until the page is refreshed.
+function mapRoleForRouter(backendRole) {
+  const r = String(backendRole || '').trim().toLowerCase()
+  if (r === 'admin' || r === 'administrator') return 'admin'
+  if (r === 'client' || r === 'customer') return 'customer'
+  return 'visitor'
+}
+
+function setSession({ isAuthenticated, user, role }) {
+  session.isAuthenticated = Boolean(isAuthenticated)
+  session.currentUser = user || null
+  session.role = isAuthenticated ? mapRoleForRouter(role) : 'visitor'
+}
+
+export async function login(email, password) {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ email, password })
+  })
+
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data.error || 'Login failed.')
   }
+
+  setSession({
+    isAuthenticated: true,
+    user: data.user,
+    role: data.role
+  })
+
+  return data.user
 }
 
-export function loginCustomer(userId) {
-  const user = demoCustomers.find(customer => String(customer.user_id) === String(userId))
-  if (!user) return false
+export async function register(payload) {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify(payload)
+  })
 
-  startSession('customer', user)
-  return true
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data.error || 'Registration failed.')
+  }
+
+  setSession({
+    isAuthenticated: true,
+    user: data.user,
+    role: data.role
+  })
+
+  return data.user
 }
 
-export function loginAdmin() {
-  // This demo role is separate from customer records; no real admin account exists yet.
-  startSession('admin', { user_name: 'Demo administrator', user_type: 'Administrator' })
-}
-
-export function logout() {
-  session.isAuthenticated = false
-  session.currentUser = null
-  session.role = 'visitor'
-
+export async function logout() {
   try {
-    localStorage.removeItem(SESSION_KEY)
-  } catch {
-    // The in-memory session is cleared even when browser storage is unavailable.
+    await fetch(`${API_BASE}/api/auth/logout`, {
+      method: 'POST',
+      credentials: 'include'
+    })
+  } finally {
+    setSession({
+      isAuthenticated: false,
+      user: null,
+      role: 'visitor'
+    })
   }
 }
 
 export function restoreSession() {
-  try {
-    const savedSession = JSON.parse(localStorage.getItem(SESSION_KEY))
+  if (initialCheckPromise) return initialCheckPromise
 
-    if (savedSession && savedSession.role === 'customer') {
-      if (!loginCustomer(savedSession.userId)) logout()
-    } else if (savedSession && savedSession.role === 'admin') {
-      loginAdmin()
-    } else {
-      logout()
+  initialCheckPromise = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/auth/me`, {
+        credentials: 'include'
+      })
+      if (!res.ok) {
+        setSession({ isAuthenticated: false, user: null, role: 'visitor' })
+        return
+      }
+      const data = await res.json()
+      setSession({
+        isAuthenticated: data.isAuthenticated,
+        user: data.user,
+        role: data.role
+      })
+    } catch {
+      setSession({ isAuthenticated: false, user: null, role: 'visitor' })
     }
-  } catch {
-    // Discard malformed or unavailable storage instead of blocking the website.
-    logout()
-  }
+  })()
+
+  return initialCheckPromise
 }
