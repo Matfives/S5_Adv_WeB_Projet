@@ -99,6 +99,18 @@ const routes = [
     meta: { role: 'customer' }
   },
   {
+    path: '/my-orders/new',
+    name: 'CustomerOrderNew',
+    component: () => import('@/views/CustomerOrderNewView.vue'),
+    meta: { role: 'customer' }
+  },
+  {
+    path: '/my-orders/payment',
+    name: 'OrderPayment',
+    component: () => import('@/views/OrderPaymentView.vue'),
+    meta: { role: 'customer' }
+  },
+  {
     path: '/admin',
     name: 'AdminDashboard',
     component: () => import('@/views/AdminDashboardView.vue'),

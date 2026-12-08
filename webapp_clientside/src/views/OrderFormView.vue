@@ -28,7 +28,11 @@
           </div>
           <div class="crud-field crud-field-wide">
             <label for="order-id">Order ID</label>
-            <input id="order-id" v-model="form.order_id" type="text" required />
+            <input id="order-id" v-model="form.order_id" type="text" :disabled="isEdit" required />
+          </div>
+          <div class="crud-field">
+            <label for="order-quantity">Quantity</label>
+            <input id="order-quantity" v-model="form.order_quantity" type="number" min="1" step="1" required />
           </div>
           <div class="crud-field">
             <label for="order-date">Date</label>
@@ -119,7 +123,7 @@ export default {
       }
       // All order fields are scalar values. Never bind inputs to the loaded record.
       this.form = this.isEdit && this.order ? { ...this.order } : {
-        user_id: '', dish_id: '', order_id: '', order_date: '', order_hour: '',
+        user_id: '', dish_id: '', order_id: '', order_quantity: 1, order_date: '', order_hour: '',
         order_table: '', order_AdressBill: '', order_finalSum: ''
       }
       this.loading = false
@@ -129,7 +133,7 @@ export default {
       this.error = ''
       try {
         if (this.isEdit) {
-          await apiSend('PUT', `/orders/${this.order.user_id}/${this.order.dish_id}`, this.form)
+          await apiSend('PUT', `/orders/${encodeURIComponent(this.order.order_id)}/${this.order.user_id}/${this.order.dish_id}`, this.form)
         } else {
           await apiSend('POST', '/orders', this.form)
         }

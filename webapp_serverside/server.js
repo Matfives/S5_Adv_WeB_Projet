@@ -3,10 +3,10 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const express = require('express');
 const cors = require('cors');
-const dishRoutes = require('./dish/dish.routes');
-const restaurantRoutes = require('./restaurant/restaurant.routes');
-const userRoutes = require('./user/user.routes');
-const orderRoutes = require('./order/order.routes');
+const dishRoutes = require('./lists/dish/dish.routes');
+const restaurantRoutes = require('./lists/restaurant/restaurant.routes');
+const userRoutes = require('./lists/user/user.routes');
+const orderRoutes = require('./lists/order/order.routes');
 
 const app = express();
 const port = Number(process.env.PORT || 9000);

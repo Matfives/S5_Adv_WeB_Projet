@@ -24,9 +24,9 @@ CREATE TABLE Users (
     user_phone varchar(50),
     user_birthdate varchar(50),
     user_city varchar(50),
-    rest_id int not null,
+    rest_id int null,
 	CONSTRAINT pk_users PRIMARY KEY (user_id),
-	CONSTRAINT fk_users_restaurant FOREIGN KEY (rest_id) REFERENCES Restaurants(rest_id)
+	CONSTRAINT fk_users_restaurant FOREIGN KEY (rest_id) REFERENCES Restaurants(rest_id) ON DELETE SET NULL
 );
 
 CREATE TABLE dish (
@@ -42,13 +42,14 @@ CREATE TABLE dish (
 CREATE TABLE order_ (
 	user_id int,
     dish_id int,
-    order_id varchar(50),
+    order_id varchar(50) not null,
+    order_quantity int not null default 1,
     order_finalSum decimal(15,2),
     order_date date,
     order_hour time,
     order_table int,
     order_AdressBill varchar(50),
-	CONSTRAINT pk_order_ PRIMARY KEY (user_id, dish_id),
+	CONSTRAINT pk_order_ PRIMARY KEY (order_id, user_id, dish_id),
 	CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES Users(user_id),
 	CONSTRAINT fk_order_dish FOREIGN KEY (dish_id) REFERENCES dish(dish_id)
 );

@@ -12,8 +12,10 @@ export function orderLocation(name, order) {
 
 export async function fetchOrderRow(route) {
   const { userId, dishId } = route.query
-  if (typeof userId !== 'string' || typeof dishId !== 'string') return null
+  const { orderId } = route.params
+  if (typeof userId !== 'string' || typeof dishId !== 'string' || !orderId) return null
 
-  const order = await apiGet(`/orders/${encodeURIComponent(userId)}/${encodeURIComponent(dishId)}`)
-  return order && order.order_id === route.params.orderId ? order : null
+  return apiGet(
+    `/orders/${encodeURIComponent(orderId)}/${encodeURIComponent(userId)}/${encodeURIComponent(dishId)}`
+  )
 }
