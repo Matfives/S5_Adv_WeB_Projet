@@ -3,6 +3,10 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const express = require('express');
 const cors = require('cors');
+const session = require('express-session');
+const passport = require('./config/passport');
+
+const authRoutes = require('./lists/auth/auth.routes');
 const dishRoutes = require('./lists/dish/dish.routes');
 const restaurantRoutes = require('./lists/restaurant/restaurant.routes');
 const userRoutes = require('./lists/user/user.routes');
@@ -12,15 +16,33 @@ const app = express();
 const port = Number(process.env.PORT || 9000);
 
 app.use(cors({
-  origin: ['http://localhost:8080', 'http://localhost:8081']
+  origin: ['http://localhost:8080', 'http://localhost:8081'],
+  credentials: true
 }));
 app.use(express.json());
 app.use('/static', express.static(path.join(__dirname, 'static')));
 
-// This checks Express only. The other endpoints also check MySQL.
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 1000 * 60 * 60 * 24
+    }
+  })
+);
+
+app.use(passport.initialize());
+app.use(passport.session());
+
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
+
+app.use('/api/auth', authRoutes);
 app.use('/api/dishes', dishRoutes);
 app.use('/api/restaurants', restaurantRoutes);
 app.use('/api/users', userRoutes);

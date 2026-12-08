@@ -1,16 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { authState } from '@/services/auth'
+import { authState, restoreSession } from '@/services/auth'
 
 const routes = [
-  { 
-    path: '/', 
-    name: 'Home', 
-    component: () => import('@/views/HomeView.vue') 
+  {
+    path: '/',
+    name: 'Home',
+    component: () => import('@/views/HomeView.vue')
   },
-  { 
-    path: '/restaurants', 
-    name: 'Restaurants', 
-    component: () => import('@/views/RestaurantsView.vue') 
+  {
+    path: '/restaurants',
+    name: 'Restaurants',
+    component: () => import('@/views/RestaurantsView.vue')
   },
   {
     path: '/restaurants/new',
@@ -29,10 +29,10 @@ const routes = [
     component: () => import('@/views/RestaurantFormView.vue'),
     meta: { role: 'admin' }
   },
-  { 
+  {
     path: '/dishes',
-    name: 'Dishes', 
-    component: () => import('@/views/DishesView.vue') 
+    name: 'Dishes',
+    component: () => import('@/views/DishesView.vue')
   },
   {
     path: '/dishes/new',
@@ -51,9 +51,9 @@ const routes = [
     component: () => import('@/views/DishFormView.vue'),
     meta: { role: 'admin' }
   },
-  { 
+  {
     path: '/servers',
-    name: 'Servers', 
+    name: 'Servers',
     component: () => import('@/views/ServersView.vue'),
     meta: { role: 'customer' }
   },
@@ -81,14 +81,14 @@ const routes = [
     component: () => import('@/views/UserFormView.vue'),
     meta: { role: 'admin' }
   },
-  { 
+  {
     path: '/login',
-    name: 'Login', 
-    component: () => import('@/views/LoginView.vue') 
+    name: 'Login',
+    component: () => import('@/views/LoginView.vue')
   },
-  { 
-    path: '/profile', 
-    name: 'Profile', 
+  {
+    path: '/profile',
+    name: 'Profile',
     component: () => import('@/views/ProfileView.vue'),
     meta: { role: 'customer' }
   },
@@ -147,8 +147,9 @@ const router = createRouter({
   routes
 })
 
-// Frontend navigation rules for the demo. Real authorization must happen on the backend.
-router.beforeEach(to => {
+router.beforeEach(async (to) => {
+  await restoreSession()
+
   if (!to.meta.role) return true
   if (!authState.isAuthenticated) return { name: 'Login' }
   if (authState.role !== to.meta.role) {
