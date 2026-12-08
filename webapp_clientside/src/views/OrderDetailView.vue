@@ -18,6 +18,7 @@
           <dt>Customer / User ID</dt><dd>{{ order.user_id }}</dd>
           <dt>Dish name</dt><dd>{{ order.dishName }}</dd>
           <dt>Dish ID</dt><dd>{{ order.dish_id }}</dd>
+          <dt>Quantity</dt><dd>{{ order.order_quantity }}</dd>
           <dt>Date</dt><dd>{{ order.order_date }}</dd>
           <dt>Time</dt><dd>{{ order.order_hour }}</dd>
           <dt>Table</dt><dd>{{ order.order_table }}</dd>

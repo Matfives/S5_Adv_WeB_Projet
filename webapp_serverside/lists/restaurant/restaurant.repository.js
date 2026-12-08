@@ -1,4 +1,4 @@
-const pool = require('../config/database');
+const pool = require('../../config/database');
 
 const COLUMNS = 'rest_id, rest_name, rest_adress, rest_size, rest_phone, rest_hours';
 

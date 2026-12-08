@@ -6,6 +6,7 @@
       <div class="crud-toolbar">
         <h2>{{ isAdmin ? 'Orders' : 'My orders' }}</h2>
         <router-link v-if="isAdmin" :to="{ name: 'AdminOrderNew' }" class="crud-button">Add new order</router-link>
+<router-link v-else-if="isCustomer" :to="{ name: 'CustomerOrderNew' }" class="crud-button">New order</router-link>
       </div>
 
       <p v-if="loading" class="crud-note" role="status">Loading orders...</p>
@@ -25,6 +26,7 @@
                 <th scope="col">Order ID</th>
                 <th v-if="isAdmin" scope="col">Customer</th>
                 <th scope="col">Dish</th>
+                <th scope="col">Qty</th>
                 <th scope="col">Date</th>
                 <th scope="col">Time</th>
                 <th scope="col">Table</th>
@@ -38,6 +40,7 @@
                 <td>{{ order.order_id }}</td>
                 <td v-if="isAdmin">{{ order.customerName }}</td>
                 <td>{{ order.dishName }}</td>
+                <td>{{ order.order_quantity }}</td>
                 <td>{{ order.order_date }}</td>
                 <td>{{ order.order_hour }}</td>
                 <td>{{ order.order_table }}</td>
@@ -81,6 +84,9 @@ export default {
     isAdmin() {
       return this.auth.role === 'admin'
     },
+    isCustomer() {
+      return this.auth.role === 'customer' && !!this.auth.currentUser
+    },
     orderRows() {
       if (this.isAdmin) return this.orders
       if (this.auth.role === 'customer' && this.auth.currentUser) {
@@ -101,14 +107,16 @@ export default {
   methods: {
     orderLocation,
     async removeOrder(order) {
-      if (!window.confirm(`Delete order ${order.order_id} (${order.dishName})?`)) return
-      try {
-        await apiSend('DELETE', `/orders/${order.user_id}/${order.dish_id}`)
-        this.orders = this.orders.filter(o => !(o.user_id === order.user_id && o.dish_id === order.dish_id))
-      } catch (e) {
-        window.alert(e.message)
-      }
-    }
+  if (!window.confirm(`Delete order ${order.order_id} (${order.dishName})?`)) return
+  try {
+    await apiSend('DELETE', `/orders/${encodeURIComponent(order.order_id)}/${order.user_id}/${order.dish_id}`)
+    this.orders = this.orders.filter(o => !(
+      o.order_id === order.order_id && o.user_id === order.user_id && o.dish_id === order.dish_id
+    ))
+  } catch (e) {
+    window.alert(e.message)
+  }
+}
   }
 }
 </script>

@@ -1,4 +1,4 @@
-const pool = require('../config/database');
+const pool = require('../../config/database');
 
 const SELECT = `
   SELECT u.user_id, u.user_name, u.user_type, u.user_phone,
