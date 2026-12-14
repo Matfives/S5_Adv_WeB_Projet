@@ -11,6 +11,7 @@ const dishRoutes = require('./lists/dish/dish.routes');
 const restaurantRoutes = require('./lists/restaurant/restaurant.routes');
 const userRoutes = require('./lists/user/user.routes');
 const orderRoutes = require('./lists/order/order.routes');
+const statisticsRoutes = require('./lists/statistics/statistics.routes');
 
 const app = express();
 const port = Number(process.env.PORT || 9000);
@@ -47,6 +48,7 @@ app.use('/api/dishes', dishRoutes);
 app.use('/api/restaurants', restaurantRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/statistics', statisticsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found.' });
@@ -79,6 +81,10 @@ app.use((error, req, res, next) => {
   res.status(status).json({ error: message });
 });
 
-app.listen(port, () => {
-  console.log(`Matking backend running at http://localhost:${port}`);
-});
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Matking backend running at http://localhost:${port}`);
+  });
+}
+
+module.exports = app;
