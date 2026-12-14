@@ -58,9 +58,8 @@ export default {
     }
   },
   methods: {
-    signOut() {
-      logout()
-      this.$router.push('/')
+    async signOut() {
+      if (await logout()) this.$router.push('/')
     }
   }
 }

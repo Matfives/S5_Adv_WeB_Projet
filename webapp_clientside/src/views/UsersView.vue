@@ -18,7 +18,7 @@
               id="user-search"
               v-model="searchQuery"
               type="search"
-              placeholder="Search by name or city"
+              placeholder="Search by name, email or city"
             />
           </div>
           <div class="filter-field">
@@ -43,11 +43,12 @@
               <tr>
                 <th scope="col">ID</th>
                 <th scope="col">Name</th>
+                <th scope="col">Email</th>
                 <th scope="col">Type</th>
                 <th scope="col">Phone</th>
                 <th scope="col">Birthdate</th>
                 <th scope="col">City</th>
-                <th scope="col">Restaurant ID</th>
+                <th scope="col">Restaurant</th>
                 <th scope="col">Actions</th>
               </tr>
             </thead>
@@ -55,11 +56,12 @@
               <tr v-for="user in filteredUsers" :key="user.user_id">
                 <td>{{ user.user_id }}</td>
                 <td>{{ user.user_name }}</td>
+                <td>{{ user.user_email || 'No login' }}</td>
                 <td>{{ user.user_type }}</td>
                 <td>{{ user.user_phone }}</td>
                 <td>{{ user.user_birthdate }}</td>
                 <td>{{ user.user_city }}</td>
-                <td>{{ user.rest_id }}</td>
+                <td>{{ user.rest_name || 'No restaurant' }}</td>
                 <td>
                   <div class="crud-actions">
                     <router-link :to="{ name: 'UserDetail', params: { id: user.user_id } }" class="crud-button crud-button-secondary">Show</router-link>
@@ -69,7 +71,7 @@
                 </td>
               </tr>
               <tr v-if="filteredUsers.length === 0">
-                <td colspan="8" class="empty-state">No users match your search and type filter.</td>
+                <td colspan="9" class="empty-state">No users match your search and type filter.</td>
               </tr>
             </tbody>
           </table>
@@ -82,6 +84,7 @@
 <script>
 /* eslint-env browser */
 import Navbar from '@/components/Navbar.vue'
+import { authState, restoreSession } from '@/services/auth'
 import { apiGet, apiSend } from '@/services/api'
 
 export default {
@@ -105,6 +108,7 @@ export default {
 
       return this.users.filter(user => {
         const matchesSearch = (user.user_name || '').toLowerCase().includes(search) ||
+          (user.user_email || '').toLowerCase().includes(search) ||
           (user.user_city || '').toLowerCase().includes(search)
         const matchesType = this.selectedType === '' || user.user_type === this.selectedType
 
@@ -126,6 +130,10 @@ export default {
       if (!window.confirm(`Delete "${user.user_name}"?`)) return
       try {
         await apiSend('DELETE', `/users/${user.user_id}`)
+        if (authState.currentUser?.user_id === user.user_id) {
+          await restoreSession(true)
+          return this.$router.replace({ name: 'Login' })
+        }
         this.users = this.users.filter(u => u.user_id !== user.user_id)
       } catch (e) {
         window.alert(e.message)

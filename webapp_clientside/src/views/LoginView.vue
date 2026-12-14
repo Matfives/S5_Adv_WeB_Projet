@@ -3,7 +3,7 @@
     <Navbar />
     <main class="content">
       <p class="subtitle">AUTHENTICATION</p>
-      <h2>{{ mode === 'login' ? 'Sign in' : 'Create an account' }}</h2>
+      <h2>{{ mode === 'login' ? 'Sign in' : 'Create a customer account' }}</h2>
 
       <div class="mode-switch">
         <button
@@ -60,12 +60,12 @@
 
         <!-- CRÉATION DE COMPTE -->
         <form v-else @submit.prevent="handleRegister">
-          <h3>Create an account</h3>
+          <h3>Create a customer account</h3>
 
           <div class="form-field">
             <label for="reg-name">Full name</label>
             <input
-              id="reg-name"
+              id="reg-name" maxlength="50"
               v-model.trim="registerForm.user_name"
               type="text"
               required
@@ -75,17 +75,9 @@
           </div>
 
           <div class="form-field">
-            <label for="reg-role">Role</label>
-            <select id="reg-role" v-model="registerForm.role">
-              <option value="customer">Customer</option>
-              <option value="administrator">Administrator</option>
-            </select>
-          </div>
-
-          <div class="form-field">
             <label for="reg-email">Email</label>
             <input
-              id="reg-email"
+              id="reg-email" maxlength="100"
               v-model.trim="registerForm.email"
               type="email"
               required
@@ -95,13 +87,13 @@
           </div>
 
           <div class="form-field">
-            <label for="reg-password">Password (min. 6 characters)</label>
+            <label for="reg-password">Password (12 characters minimum, 72 bytes maximum)</label>
             <input
               id="reg-password"
               v-model="registerForm.password"
               type="password"
               required
-              minlength="6"
+              minlength="12"
               placeholder="••••••••"
               autocomplete="new-password"
             />
@@ -110,7 +102,7 @@
           <div class="form-field">
             <label for="reg-phone">Phone (optional)</label>
             <input
-              id="reg-phone"
+              id="reg-phone" maxlength="50"
               v-model.trim="registerForm.user_phone"
               type="tel"
               placeholder="0601020304"
@@ -131,7 +123,7 @@
             <div class="form-field">
               <label for="reg-city">City (optional)</label>
               <input
-                id="reg-city"
+                id="reg-city" maxlength="50"
                 v-model.trim="registerForm.user_city"
                 type="text"
                 placeholder="Paris"
@@ -169,7 +161,6 @@ export default {
       },
       registerForm: {
         user_name: '',
-        role: 'customer',
         email: '',
         password: '',
         user_phone: '',
@@ -208,7 +199,6 @@ export default {
       try {
         const payload = {
           user_name: this.registerForm.user_name,
-          role: this.registerForm.role,
           email: this.registerForm.email,
           password: this.registerForm.password,
           user_phone: this.registerForm.user_phone || null,

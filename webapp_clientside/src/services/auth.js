@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { clearOrderDraft } from './orderDraft'
 import { reactive, readonly } from 'vue'
 
 const API_BASE = process.env.VUE_APP_API_URL || 'http://localhost:9000'
@@ -73,21 +74,22 @@ export async function register(payload) {
 
 export async function logout() {
   try {
-    await fetch(`${API_BASE}/api/auth/logout`, {
+    const response = await fetch(`${API_BASE}/api/auth/logout`, {
       method: 'POST',
       credentials: 'include'
     })
-  } finally {
-    setSession({
-      isAuthenticated: false,
-      user: null,
-      role: 'visitor'
-    })
+    if (!response.ok) throw new Error('Sign out failed.')
+  } catch {
+    window.alert('Unable to sign out. Check your connection and try again.')
+    return false
   }
+  setSession({ isAuthenticated: false, user: null, role: 'visitor' })
+  clearOrderDraft()
+  return true
 }
 
-export function restoreSession() {
-  if (initialCheckPromise) return initialCheckPromise
+export function restoreSession(refresh = false) {
+  if (initialCheckPromise && !refresh) return initialCheckPromise
 
   initialCheckPromise = (async () => {
     try {

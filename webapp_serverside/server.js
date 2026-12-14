@@ -15,6 +15,12 @@ const serveRoutes = require('./lists/serve/serve.routes');
 const statisticsRoutes = require('./lists/statistics/statistics.routes');
 
 const app = express();
+const production = process.env.NODE_ENV === 'production';
+const configuredSecret = process.env.SESSION_SECRET?.trim();
+if (production && (!configuredSecret || Buffer.byteLength(configuredSecret) < 32)) {
+  throw new Error('Production requires a random SESSION_SECRET of at least 32 bytes.');
+}
+const secret = configuredSecret || require('node:crypto').randomBytes(32).toString('hex');
 const port = Number(process.env.PORT || 9000);
 
 app.use(cors({
@@ -26,11 +32,12 @@ app.use('/static', express.static(path.join(__dirname, 'static')));
 
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
+    secret,
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
+      secure: production,
       sameSite: 'lax',
       maxAge: 1000 * 60 * 60 * 24
     }
@@ -39,6 +46,10 @@ app.use(
 
 app.use(passport.initialize());
 app.use(passport.session());
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -61,7 +72,7 @@ app.use((error, req, res, next) => {
     return next(error);
   }
 
-  console.error('Request failed:', error.code || error.message);
+  if (error.publicMessage) return res.status(error.status).json({ error: error.publicMessage });
 
   let status = error.status || 500;
   let message = 'Internal server error.';
@@ -77,7 +88,13 @@ app.use((error, req, res, next) => {
     message = 'A referenced record (restaurant, user or dish) does not exist.';
   } else if (error.code === 'ER_DUP_ENTRY') {
     status = 409;
-    message = 'This record already exists.';
+    message = req.path.startsWith('/api/users') || req.path === '/api/auth/register'
+      ? 'This email address is already in use.' : 'This record already exists.';
+  } else if (['ER_DATA_TOO_LONG', 'ER_WARN_DATA_OUT_OF_RANGE', 'ER_TRUNCATED_WRONG_VALUE'].includes(error.code)) {
+    status = 400;
+    message = 'Check field lengths, dates and numeric values.';
+  } else if (status >= 500) {
+    console.error('Request failed:', error.code || error.name);
   }
 
   res.status(status).json({ error: message });

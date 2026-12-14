@@ -1,13 +1,16 @@
 const express = require('express');
 const c = require('./order.controller');
+const { requireRole } = require('../auth/auth.routes');
 
 const router = express.Router();
+const canRead = requireRole('customer', 'administrator');
+const admin = requireRole('administrator');
 
-router.get('/', c.getOrders);
-router.post('/', c.createOrder);
-router.post('/checkout', c.checkout);
-router.get('/:orderId/:userId/:dishId', c.getOrder);
-router.put('/:orderId/:userId/:dishId', c.updateOrder);
-router.delete('/:orderId/:userId/:dishId', c.deleteOrder);
+router.get('/', canRead, c.getOrders);
+router.get('/:orderId/:userId/:dishId', canRead, c.getOrder);
+router.post('/checkout', requireRole('customer'), c.checkout);
+router.post('/', admin, c.createOrder);
+router.put('/:orderId/:userId/:dishId', admin, c.updateOrder);
+router.delete('/:orderId/:userId/:dishId', admin, c.deleteOrder);
 
 module.exports = router;

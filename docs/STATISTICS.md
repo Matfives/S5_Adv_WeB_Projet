@@ -1,62 +1,6 @@
-# Matking statistics — Sprint 1
+# Matking statistics
 
-Implemented on `feature/admin-statistics`, 14 December 2026. No commit, push,
-branch switch, initialization script execution, or persistent schema/data change
-was performed. The UML PDF and existing checkout semantics are unchanged.
-
-## Local database discrepancy: resolve before the normal demonstration
-
-Read-only inspection found MySQL **8.0.45**, database `restaurant`. Its five
-tables each contained 10 records, but it does **not** match the checked-in
-`Restaurant_Poisson_Sieux.sql`:
-
-| Item | Observed local schema | Required project schema |
-| --- | --- | --- |
-| `order_.order_quantity` | Missing | `INT NOT NULL DEFAULT 1` |
-| `order_` primary key | `(user_id, dish_id)` | `(order_id, user_id, dish_id)` |
-| `order_.order_id` | Nullable | `VARCHAR(50) NOT NULL` |
-| `Users.user_email` | Missing | Unique, non-null `VARCHAR(100)` |
-| `Users.user_password_hash` | Missing | Non-null `VARCHAR(255)` |
-| `Users.rest_id` | Non-null | Nullable |
-| `Users.user_name` | Nullable | Non-null in the current SQL file |
-
-The current Passport login cannot work against these missing authentication
-columns. Statistics also require actual recorded quantities; substituting an
-invented quantity would hide the mismatch. A statistics query encountering a
-missing table/column returns HTTP 503 with a schema explanation. A failure during
-Passport deserialization can occur earlier, in the existing authentication code.
-
-### Safe migration proposal — documentation only, nothing executed
-
-1. Stop application writes and make a verified backup of data and schema. Read
-   `SHOW CREATE TABLE Users` and `SHOW CREATE TABLE order_` on the intended
-   database. Review foreign keys and indexes before preparing any ALTERs.
-2. Audit legacy `order_id` values for NULL/empty values and reconcile them with
-   actual order records. Do not invent order identities or group by `order_id`
-   alone. Check uniqueness of `(order_id, user_id, dish_id)`.
-3. Add `order_quantity` through a reviewed additive migration. Backfill `1` only
-   after confirming legacy rows each represent one unit; otherwise reconcile
-   quantities first. Final target is `INT NOT NULL DEFAULT 1`. Current prices
-   and repeated order totals cannot reliably reconstruct historical quantities.
-4. Ensure standalone indexes support the `user_id` and `dish_id` foreign keys
-   before replacing the old primary key. Make verified order IDs non-null and
-   replace the key with `(order_id, user_id, dish_id)`. Preserve every row and
-   foreign key; do not recreate or drop the table. The new key allows the same
-   customer to order a dish again in another order.
-5. Add email/hash columns as **nullable during the transition**. Populate real,
-   unique account emails and bcrypt hashes through a trusted account setup
-   process. Do not publish, guess or assign shared default credentials. After
-   reconciliation, enforce uniqueness/non-null constraints. Review missing
-   names before making `user_name` non-null.
-6. Make `Users.rest_id` nullable. Separately review the existing restaurant
-   foreign key against the intended `ON DELETE SET NULL` definition; retain
-   referential integrity throughout the migration.
-7. Compare before/after record counts and keys, verify login, run the tests below
-   and then perform the normal live dashboard demonstration.
-
-MySQL DDL is not generally undone by rolling back a transaction. Prepare and
-review the migration separately; the destructive initialization SQL is not a
-migration and must not be used to update an existing database.
+For setup, use the [Windows guide](../README.md). The dashboard requires MySQL 8 and the upgraded schema. Public registration creates customers only. Use a provisioned administrator to open [the dashboard](http://localhost:8081/admin).
 
 ## Endpoint and request flow
 
@@ -314,14 +258,8 @@ Remaining model/application limits:
 - Eight readable queries repeat the shared aggregation. They are appropriate
   for this project; large datasets would need query-plan review, pagination and
   measured indexing. No index/schema changes are part of this sprint.
-- The pre-existing public registration accepts administrator roles and the
-  existing CRUD routes do not consistently enforce roles. The new statistics
-  router enforces the requested middleware, but this sprint does not harden the
-  application's account-provisioning policy or refactor other routes.
-- The local schema migration above remains outstanding. Do not present the
-  temporary test dataset as the user's existing database contents.
 
-## Tests and observed results — 14 December 2026
+## Statistics test coverage
 
 ### Unit tests (test doubles; no MySQL assertions)
 
@@ -349,7 +287,7 @@ directly. This validates SQL semantics against controlled rows, not query plans
 against persistent production tables. Temporary tables do not validate the
 production foreign key constraints or concurrent checkout/snapshot behavior.
 
-The test cases cover:
+The following cases are covered.
 
 - Administrator 200, visitor 401, customer 403; public dishes/restaurants 200.
 - Two lines repeating €30 plus another customer using the same order ID with
@@ -374,127 +312,6 @@ Closing the session removes all temporary records. Before/after
 are unchanged. The test account needs SELECT and CREATE TEMPORARY TABLES access;
 no database-creation or persistent DDL privileges are required.
 
-### Actual local database and browser checks
+### Persistent and browser verification
 
-- Against the **unmodified, older local schema**: health 200; public dishes 200
-  (10 records); public restaurants 200 (10 records); unauthenticated statistics
-  401. Successful authenticated statistics on these persistent tables remains
-  blocked by the documented schema discrepancy.
-- Edge loaded the production Vue build on a temporary local preview with the
-  same real MySQL fixture/session setup. Administrator login, all analytics
-  sections, correct baseline KPIs, tied ranks and inactive records were observed.
-  Refresh updated the timestamp. A screenshot verified the cream/charcoal layout
-  and responsive two-column record cards in a roughly 770px-wide window.
-- Native date-input automation did not successfully enter a range. Computer Use
-  then stopped when the user pressed Escape. Browser date filtering, mobile
-  layouts and browser error/empty/session-expiry states were **not** fully
-  verified; date and empty/error logic have the API/unit coverage above.
-- The temporary preview was stopped and its persistent-checksum comparison
-  passed. Its temporary launcher was removed. No preview/test fallback exists
-  in the production frontend or server.
-- Frontend lint passed with `--no-fix`; production build passed. The build has
-  one existing asset-size warning for the 367 KiB restaurant image.
-- JavaScript syntax checks and `git diff --check` passed.
-
-Final verification: **8/8 unit runner tests passed** (including two transaction
-subtests), and **13/13 MySQL/HTTP runner tests passed** (12 scenario subtests
-plus their parent). Neither run skipped any tests. All seven backend JavaScript
-files passed `node --check`; frontend lint/build and `git diff --check` passed.
-
-## Demonstration for 17 December 2026
-
-1. Resolve the local schema discrepancy through the separate reviewed migration.
-   Start MySQL and both application processes, then sign in with a real existing
-   administrator account. Open `/admin`.
-2. Choose All time to include historical records. Explain the difference between
-   logical orders, dish lines and quantities, then show the overview KPIs.
-3. Show `ORDER_CTES`. Explain the two-column order key, why repeated totals cannot
-   be summed directly, and why missing/conflicting totals are reported/excluded.
-4. Show dish/customer ties from DENSE_RANK, zero-activity rows retained by LEFT
-   JOIN, category distinct counts and daily logical-order grouping.
-5. Walk through `SERVICE_SQL`: two Users aliases, serve pairs, staff restaurant,
-   customer-level aggregation. Explain why customer overlap prevents adding staff
-   amounts together. Contrast restaurant association activity with physical sales.
-6. In a disposable demo workflow, create an unused dish through the normal UI,
-   return to the dashboard and observe the count increase. Delete only that test
-   dish afterwards and refresh. Re-entering the dashboard also fetches fresh data.
-7. Show a multi-dish checkout in a disposable demo dataset: one logical order,
-   several lines, one total and summed quantities. Use the isolated integration
-   tests to demonstrate conflicting totals and unusual dates without corrupting
-   real records. The test fixtures are not a production data source.
-8. Show historical date filtering and the empty state for a future period. Show
-   the 401/403 integration checks, then explain the current schema/security limits
-   candidly. Do not change real historical orders just for the demonstration.
-
-For the checked-in seed **on a matching schema**, reading the supplied INSERTs
-gives 10 logical orders (despite 5 distinct order ID strings), 10 lines, 10 units,
-€222 recorded value, €22.20 average, 6 ordering customers and 10 assignments.
-Those are expectations from the SQL file, not a claim that the older local
-database has been migrated or that the initialization script was executed.
-
-## Files and run commands
-
-Created:
-
-- `webapp_serverside/lists/statistics/statistics.routes.js`
-- `webapp_serverside/lists/statistics/statistics.controller.js`
-- `webapp_serverside/lists/statistics/statistics.repository.js`
-- `webapp_clientside/src/services/statistics.js`
-- `webapp_serverside/test/statistics.test.js`
-- `webapp_serverside/test/statistics.mysql.test.js`
-- `webapp_serverside/test/helpers/statistics-fixture.js`
-- `docs/STATISTICS.md`
-
-Modified:
-
-- `webapp_serverside/server.js`: register statistics; export the app without
-  listening when imported by tests (`npm start` still listens normally).
-- `webapp_serverside/package.json`: native Node unit/MySQL test commands.
-- `webapp_clientside/src/views/AdminDashboardView.vue`: API-based analytics UI.
-
-No dependencies or lockfiles changed. The new functionality consists of the
-protected dashboard endpoint, seven analytics sections plus data-quality
-reporting, validated dates, all-time defaults, live navigation/KPIs, CSS charts,
-refresh/timestamps and request/loading/error/empty handling.
-
-SQL techniques used: multiple JOINs, Users self-join aliases, LEFT JOIN, two
-levels of GROUP BY, HAVING, multi-column COUNT(DISTINCT), scalar subqueries,
-SUM, AVG, MIN/MAX, CASE, COALESCE/NULLIF, shared CTEs, DENSE_RANK and aggregate
-window functions, parameter binding and a read-only consistent transaction.
-
-Use the existing `.env` without printing or overwriting its credentials. The
-normal application needs the matching schema and a real administrator account.
-Dependencies are already installed locally; on a fresh checkout run `npm.cmd ci`
-inside each application directory first. Node 24 was used for this verification.
-
-Backend — PowerShell terminal 1:
-
-```powershell
-cd C:\Users\mathp\Documents\GitHub\S5_Adv_WeB_Projet\webapp_serverside
-npm.cmd start
-```
-
-Frontend — PowerShell terminal 2 (8081 avoids the observed unrelated 8080 listener):
-
-```powershell
-cd C:\Users\mathp\Documents\GitHub\S5_Adv_WeB_Projet\webapp_clientside
-npm.cmd run serve -- --port 8081
-```
-
-Open `http://localhost:8081/login`, then `/admin`. The default API origin is
-`http://localhost:9000`. If deliberately changing the backend origin, set
-`VUE_APP_API_URL` to that origin before starting/building Vue; it is shared by
-the statistics and authentication services. Allowed CORS origins remain the
-existing `http://localhost:8080` and `http://localhost:8081`.
-
-Checks — from their respective directories:
-
-```powershell
-# webapp_serverside
-npm.cmd test
-npm.cmd run test:statistics:mysql
-
-# webapp_clientside
-npm.cmd run lint -- --no-fix
-npm.cmd run build
-```
+See the [backend test guide](../webapp_serverside/README.md#tests) for the service suite's temporary assignment writes and optional private login checks. The final regression suite also verifies a two-dish checkout in a disposable schema and reconciles the dashboard after simultaneous requests. Use the [browser walkthrough](DEMO.md) for a separate end-to-end demonstration.

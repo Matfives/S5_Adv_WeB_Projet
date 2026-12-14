@@ -15,11 +15,12 @@
         <dl class="crud-datasheet">
           <dt>User ID</dt><dd>{{ user.user_id }}</dd>
           <dt>Name</dt><dd>{{ user.user_name }}</dd>
+          <dt>Email</dt><dd>{{ user.user_email || 'No login' }}</dd>
           <dt>Type</dt><dd>{{ user.user_type }}</dd>
           <dt>Phone</dt><dd>{{ user.user_phone }}</dd>
           <dt>Birthdate</dt><dd>{{ user.user_birthdate }}</dd>
           <dt>City</dt><dd>{{ user.user_city }}</dd>
-          <dt>Restaurant</dt><dd>{{ user.rest_name }} (ID {{ user.rest_id }})</dd>
+          <dt>Restaurant</dt><dd>{{ user.rest_name || 'No restaurant' }}</dd>
         </dl>
       </section>
       <p v-else-if="loading" class="crud-panel" role="status">Loading user...</p>

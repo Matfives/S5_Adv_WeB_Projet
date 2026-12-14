@@ -1,11 +1,7 @@
-CREATE DATABASE IF NOT EXISTS Restaurant;
+-- Fresh installation only. Stop on the first error. Existing Restaurant databases
+-- use migrations/001_upgrade_restaurant_schema.sql after backup and review.
+CREATE DATABASE Restaurant CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 USE Restaurant;
-
-DROP TABLE IF EXISTS serve;
-DROP TABLE IF EXISTS order_;
-DROP TABLE IF EXISTS dish;
-DROP TABLE IF EXISTS Users;
-DROP TABLE IF EXISTS Restaurants;
 
 CREATE TABLE Restaurants (
     rest_id INT AUTO_INCREMENT,
@@ -15,21 +11,21 @@ CREATE TABLE Restaurants (
     rest_phone INT,
     rest_hours VARCHAR(50),
     CONSTRAINT pk_restaurants PRIMARY KEY (rest_id)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE Users (
     user_id INT AUTO_INCREMENT,
     user_name VARCHAR(50) NOT NULL,
-    user_email VARCHAR(100) NOT NULL UNIQUE,
-    user_password_hash VARCHAR(255) NOT NULL,
-    user_type VARCHAR(50) NOT NULL DEFAULT 'customer', -- 'customer' ou 'administrator'
+    user_email VARCHAR(100) NULL UNIQUE,
+    user_password_hash VARCHAR(255) NULL,
+    user_type VARCHAR(50) NOT NULL DEFAULT 'customer',
     user_phone VARCHAR(50),
     user_birthdate VARCHAR(50),
     user_city VARCHAR(50),
     rest_id INT NULL,
     CONSTRAINT pk_users PRIMARY KEY (user_id),
     CONSTRAINT fk_users_restaurant FOREIGN KEY (rest_id) REFERENCES Restaurants(rest_id) ON DELETE SET NULL
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE dish (
     dish_id INT AUTO_INCREMENT,
@@ -39,7 +35,7 @@ CREATE TABLE dish (
     dish_calories VARCHAR(50),
     dish_ingredients VARCHAR(50),
     CONSTRAINT pk_dish PRIMARY KEY (dish_id)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE order_ (
     user_id INT,
@@ -54,7 +50,7 @@ CREATE TABLE order_ (
     CONSTRAINT pk_order_ PRIMARY KEY (order_id, user_id, dish_id),
     CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES Users(user_id),
     CONSTRAINT fk_order_dish FOREIGN KEY (dish_id) REFERENCES dish(dish_id)
-);
+) ENGINE=InnoDB;
 
 CREATE TABLE serve (
     user_id INT,
@@ -62,7 +58,7 @@ CREATE TABLE serve (
     CONSTRAINT pk_serve PRIMARY KEY (user_id, user_id_1),
     CONSTRAINT fk_serve_livreur FOREIGN KEY (user_id) REFERENCES Users(user_id),
     CONSTRAINT fk_serve_client FOREIGN KEY (user_id_1) REFERENCES Users(user_id)
-);
+) ENGINE=InnoDB;
 
 INSERT INTO Restaurants (rest_name, rest_adress, rest_size, rest_phone, rest_hours) VALUES
 ('Le Gourmet', '12 Rue de Paris', 'Grand', 145236987, '09:00-23:00'),
@@ -76,17 +72,18 @@ INSERT INTO Restaurants (rest_name, rest_adress, rest_size, rest_phone, rest_hou
 ('Pasta Amore', '4 Rue Milan', 'Moyen', 145236995, '09:00-22:00'),
 ('Ocean Grill', '18 Rue Marseille', 'Grand', 145236996, '10:00-23:00');
 
-INSERT INTO Users (user_name, user_email, user_password_hash, user_type, user_phone, user_birthdate, user_city, rest_id) VALUES
-('Jean Dupont', 'customer@mail.com', '$2b$10$goEgHreuE2gOyb.7Qtou8OXqW38YStemvk7M8e77sS/x7Dxekwr3u', 'customer', '0601020304', '1990-05-12', 'Paris', 1),
-('Marie Curie', 'marie.curie@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'customer', '0601020305', '1985-03-21', 'Lyon', 2),
-('Ali Ben', 'admin@mail.com', '$2b$10$goEgHreuE2gOyb.7Qtou8OXqW38YStemvk7M8e77sS/x7Dxekwr3u', 'administrator', '0601020306', '1995-07-09', 'Marseille', 3),
-('Sophie Martin', 'sophie.martin@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'customer', '0601020307', '1992-11-30', 'Paris', 4),
-('Karim Said', 'karim.said@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'administrator', '0601020308', '1998-01-15', 'Toulouse', 5),
-('Emma Bernard', 'emma.bernard@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'customer', '0601020309', '1988-09-25', 'Nice', 6),
-('Lucas Petit', 'lucas.petit@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'administrator', '0601020310', '1996-02-18', 'Nantes', 7),
-('Chloe Robert', 'chloe.robert@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'customer', '0601020311', '1993-06-05', 'Lille', 8),
-('Yassine Amar', 'yassine.amar@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'administrator', '0601020312', '1994-12-01', 'Bordeaux', 9),
-('Julie Moreau', 'julie.moreau@mail.com', '$2b$10$7EqJtq98hPqEX7fNZaFWoOhi5r6K7w5kX5R5Z5Y5Z5Y5Z5Y5Z5Y5O', 'customer', '0601020313', '1991-04-17', 'Strasbourg', 10);
+-- Preserve the audited legacy IDs and roles. Provision logins privately.
+INSERT INTO Users (user_name, user_type, user_phone, user_birthdate, user_city, rest_id) VALUES
+('Jean Dupont', 'Client', '0601020304', '1990-05-12', 'Paris', 1),
+('Marie Curie', 'Client', '0601020305', '1985-03-21', 'Lyon', 2),
+('Ali Ben', 'Livreur', '0601020306', '1995-07-09', 'Marseille', 3),
+('Sophie Martin', 'Client', '0601020307', '1992-11-30', 'Paris', 4),
+('Karim Said', 'Livreur', '0601020308', '1998-01-15', 'Toulouse', 5),
+('Emma Bernard', 'Client', '0601020309', '1988-09-25', 'Nice', 6),
+('Lucas Petit', 'Livreur', '0601020310', '1996-02-18', 'Nantes', 7),
+('Chloe Robert', 'Client', '0601020311', '1993-06-05', 'Lille', 8),
+('Yassine Amar', 'Livreur', '0601020312', '1994-12-01', 'Bordeaux', 9),
+('Julie Moreau', 'Client', '0601020313', '1991-04-17', 'Strasbourg', 10);
 
 INSERT INTO dish (dish_type, dish_name, dish_price, dish_calories, dish_ingredients) VALUES
 ('Entree', 'Salade Cesar', 8.50, '350', 'Salade, Poulet, Parmesan'),

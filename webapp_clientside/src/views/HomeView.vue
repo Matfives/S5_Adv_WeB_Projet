@@ -15,7 +15,7 @@
           Delicious food in a warm and welcoming atmosphere.
         </p>
         <p v-if="auth.role === 'visitor'" class="visitor-note">
-          Browse the menu and restaurants as a visitor, or try a demo login.
+          Browse our menu and restaurants, or sign in to place an order.
         </p>
         <div class="buttons">
           <router-link v-if="auth.role === 'visitor'" to="/login" class="primary-btn">

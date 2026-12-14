@@ -28,7 +28,7 @@
           </div>
           <div class="crud-field crud-field-wide">
             <label for="order-id">Order ID</label>
-            <input id="order-id" v-model="form.order_id" type="text" :disabled="isEdit" required />
+            <input id="order-id" maxlength="50" v-model="form.order_id" type="text" :disabled="isEdit" required />
           </div>
           <div class="crud-field">
             <label for="order-quantity">Quantity</label>
@@ -52,7 +52,7 @@
           </div>
           <div class="crud-field crud-field-wide">
             <label for="order-address">Billing address</label>
-            <textarea id="order-address" v-model="form.order_AdressBill" rows="3" required></textarea>
+            <textarea id="order-address" v-model="form.order_AdressBill" rows="3" maxlength="50" required></textarea>
           </div>
         </div>
         <div class="crud-actions">
@@ -112,8 +112,7 @@ export default {
       this.order = null
       try {
         const [users, dishes] = await Promise.all([apiGet('/users'), apiGet('/dishes')])
-        // In the database, customers have the user_type "Client".
-        this.customers = (users || []).filter(user => user.user_type === 'Client')
+        this.customers = (users || []).filter(user => ['client', 'customer'].includes(user.user_type.trim().toLowerCase()))
         this.dishes = dishes || []
         if (this.isEdit) {
           this.order = await fetchOrderRow(this.$route)

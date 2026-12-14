@@ -1,108 +1,74 @@
-
 <template>
-  <div class="order-payment">
-    <h1>Order Payment</h1>
-
-    <div v-if="draft">
-      <h2>Order summary</h2>
-
-      <ul class="summary">
-        <li v-for="item in draft.items" :key="item.dish_id">
-          <span>{{ item.quantity || 1 }} × {{ item.dish_name }}</span>
-          <span>
-            {{ ((item.quantity || 1) * item.dish_price).toFixed(2) }} EUR
-          </span>
-        </li>
-      </ul>
-
-      <div class="total">
-        <strong>Total: {{ total.toFixed(2) }} EUR</strong>
-      </div>
-
-      <button @click="pay" :disabled="loading">
-        {{ loading ? 'Processing...' : 'Pay now' }}
-      </button>
-
-      <p v-if="error" class="error">{{ error }}</p>
-
-      <div v-if="confirmation" class="success">
-        <p>Payment successful!</p>
-
-        <router-link :to="{ name: 'MyOrders' }">
-          See my orders
-        </router-link>
-      </div>
-    </div>
-
-    <p v-else>No order found.</p>
+  <div class="crud-page">
+    <Navbar />
+    <main class="crud-content">
+      <p class="crud-subtitle">MY ORDERS</p>
+      <div class="crud-toolbar"><h1 class="crud-heading">Simulated payment</h1></div>
+      <section v-if="confirmation" class="crud-panel" role="status">
+        <h2>Order confirmed</h2>
+        <p class="reference">{{ confirmation.order_id }}</p>
+        <p><strong>Confirmed total — {{ confirmation.order_finalSum.toFixed(2) }} EUR</strong></p>
+        <p>No money was charged.</p>
+        <router-link to="/my-orders" class="crud-button">See my orders</router-link>
+      </section>
+      <section v-else-if="draft" class="crud-panel">
+        <h2>Order summary</h2>
+        <ul>
+          <li v-for="item in draft.items" :key="item.dish_id">
+            <span>{{ item.quantity }} × {{ item.dish_name }}</span>
+            <span>{{ (item.quantity * item.dish_price).toFixed(2) }} EUR</span>
+          </li>
+        </ul>
+        <p><strong>Estimated total — {{ total.toFixed(2) }} EUR</strong></p>
+        <p class="crud-note">The current menu prices apply at confirmation. No money will be charged.</p>
+        <div class="crud-actions">
+          <button type="button" class="crud-button" @click="pay" :disabled="loading">
+            {{ loading ? 'Confirming…' : 'Confirm simulated payment' }}
+          </button>
+          <router-link v-if="!loading" to="/my-orders/new" class="crud-button crud-button-secondary">Edit order</router-link>
+        </div>
+        <p v-if="error" class="crud-status" role="alert">{{ error }}</p>
+      </section>
+      <section v-else class="crud-panel">
+        <p>No order is awaiting payment.</p>
+        <router-link to="/my-orders" class="crud-button">See my orders</router-link>
+      </section>
+    </main>
   </div>
 </template>
 
 <script>
+import Navbar from '@/components/Navbar.vue'
 import { authState } from '@/services/auth'
 import { apiSend } from '@/services/api'
+import { getOrderDraft, clearOrderDraft } from '@/services/orderDraft'
 
 export default {
   name: 'OrderPaymentView',
-
+  components: { Navbar },
   data() {
-    return {
-      draft: null,
-      confirmation: null,
-      loading: false,
-      error: null,
-      auth: authState
-    }
+    return { draft: getOrderDraft(authState.currentUser.user_id), confirmation: null, loading: false, error: '' }
   },
-
   computed: {
     total() {
-      const cents = this.draft
-        ? this.draft.items.reduce(
-            (sum, item) =>
-              sum + Math.round(item.dish_price * 100) * (item.quantity || 1),
-            0
-          )
-        : 0
-
-      return cents / 100
+      return this.draft.items.reduce((sum, item) => sum + Math.round(item.dish_price * 100) * item.quantity, 0) / 100
     }
   },
-
-  created() {
-    const savedDraft = localStorage.getItem('orderDraft')
-
-    if (savedDraft) {
-      this.draft = JSON.parse(savedDraft)
-    }
-  },
-
   methods: {
     async pay() {
-      if (!this.draft || !this.draft.items.length) {
-        this.error = 'Your order is empty.'
-        return
-      }
-
+      if (this.loading || this.confirmation || !this.draft) return
       this.loading = true
-      this.error = null
-
+      this.error = ''
+      const { checkoutId, items, order_table, order_AdressBill } = this.draft
       try {
         this.confirmation = await apiSend('POST', '/orders/checkout', {
-          user_id: this.auth.currentUser.user_id,
-          items: this.draft.items.map(item => ({
-            dish_id: item.dish_id,
-            quantity: item.quantity || 1
-          })),
-          order_table: this.draft.order_table,
-          order_AdressBill: this.draft.order_AdressBill
+          checkoutId, order_table, order_AdressBill,
+          items: items.map(({ dish_id, quantity }) => ({ dish_id, quantity }))
         })
-
-        localStorage.removeItem('orderDraft')
-
+        this.draft = null
+        clearOrderDraft(checkoutId)
       } catch (error) {
-        console.error('Payment error:', error)
-        this.error = 'Payment failed. Please try again.'
+        this.error = error.message + ' Check My orders or retry this same draft.'
       } finally {
         this.loading = false
       }
@@ -111,51 +77,10 @@ export default {
 }
 </script>
 
+<style scoped src="@/assets/crud.css"></style>
 <style scoped>
-.order-payment {
-  max-width: 700px;
-  margin: 40px auto;
-  padding: 25px;
-}
-
-.summary {
-  list-style: none;
-  padding: 0;
-}
-
-.summary li {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid #ddd;
-}
-
-.total {
-  text-align: right;
-  margin: 25px 0;
-  font-size: 20px;
-}
-
-button {
-  padding: 12px 25px;
-  background: #42b983;
-  color: white;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.error {
-  color: red;
-}
-
-.success {
-  margin-top: 20px;
-  color: green;
-}
+h2 { font-size: 20px; }
+.reference { overflow-wrap: anywhere; }
+ul { padding: 0; }
+li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 12px 0; border-bottom: 1px solid #eee; }
 </style>

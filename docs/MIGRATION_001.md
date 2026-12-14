@@ -1,6 +1,6 @@
-# Restaurant migration 001 · Sprint 1.1
+# Restaurant migration 001
 
-**Pending backup review, migration review and approval.** The inspection on 14 December 2026 used the backend's existing connection in a read-only transaction. No migration or persistent account setup was performed. Keep the application offline during migration. Do not execute the initialization file.
+Use this procedure only for the original legacy database. The inspected local installation has already been upgraded. Fresh installations follow the [main guide](../README.md) instead. The observations below record the pre-migration state on 14 December 2026. Current counts can differ after provisioning and normal CRUD.
 
 ## What was found
 
@@ -8,11 +8,11 @@ MySQL 8.0.45 reports `restaurant` with `lower_case_table_names=1`. The identifie
 
 Compared `SHOW CREATE TABLE` for all five tables and INFORMATION_SCHEMA metadata (columns, indexes, constraints and engines) with [the project schema](../Restaurant_Poisson_Sieux.sql), Passport, the authentication routes, checkout and [the statistics queries](STATISTICS.md).
 
-| Column or constraint | Live database | Project definition and migration behavior |
+| Column or constraint | Before upgrade | Project definition and migration behavior |
 | --- | --- | --- |
 | Users.user_name | VARCHAR(50) NULL | VARCHAR(50) NOT NULL after checking all names |
-| Users.user_email | Missing | VARCHAR(100) UNIQUE immediately, NULL allowed until finalization |
-| Users.user_password_hash | Missing | VARCHAR(255) NULL until finalization |
+| Users.user_email | Missing | VARCHAR(100) UNIQUE immediately, NULL allowed |
+| Users.user_password_hash | Missing | VARCHAR(255) NULL |
 | Users.user_type | VARCHAR(50) NULL, default NULL | VARCHAR(50) NOT NULL DEFAULT 'customer'. Keep existing values |
 | Users.rest_id | INT NOT NULL | INT NULL |
 | fk_users_restaurant | Users.rest_id → Restaurants.rest_id, ON DELETE NO ACTION | ON DELETE SET NULL, same name and columns. Retain the rest_id index |
@@ -21,7 +21,7 @@ Compared `SHOW CREATE TABLE` for all five tables and INFORMATION_SCHEMA metadata
 | order_ primary key | (user_id, dish_id) | (order_id, user_id, dish_id). A customer can order the same dish on different orders |
 | order_ user index | Supplied by old primary key | Add an index beginning with user_id before changing the key, as required by fk_order_user |
 
-The project ultimately requires both authentication fields to be NOT NULL. The first pass deliberately defers these two constraints. The unique email index allows multiple NULLs. A legacy user with no credentials cannot authenticate. No seed credentials are copied. The migration issues no UPDATE, INSERT or DELETE against business rows.
+Keep both authentication fields nullable for inactive legacy customers and delivery staff. The unique email index allows multiple NULLs. A legacy user with no credentials cannot authenticate. No seed credentials are copied. The migration issues no UPDATE, INSERT or DELETE against business rows.
 
 All other columns, defaults and keys match. Restaurants, dish and serve require no changes. The remaining four foreign keys use NO ACTION for delete and update, as expected. All five use NO ACTION for update.
 
@@ -36,12 +36,12 @@ The primary keys on Restaurants, Users and dish are their integer IDs. The serve
 
 ## Compatibility and decisions to review
 
-Each table has 10 rows. Comparison with the checked-in INSERT values found a match on every existing field except user_type. All names and order IDs are present and nonblank. All 10 users have valid restaurant links, all 10 lines have a user and dish, and all 10 assignments have both users. All 10 proposed three-column keys are distinct. Five order IDs each occur for two different users. All 10 logical orders currently have one line each, a known date and a non-null total.
+Each table has 10 rows. Comparison with the then-current INSERT values found a match on every existing field except user_type. All names and order IDs are present and nonblank. All 10 users have valid restaurant links, all 10 lines have a user and dish, and all 10 assignments have both users. All 10 proposed three-column keys are distinct. Five order IDs each occur for two different users. All 10 logical orders currently have one line each, a known date and a non-null total.
 
 | Live value | IDs | Evidence and policy |
 | --- | --- | --- |
 | Client | 1, 2, 4, 6, 8, 10 | All six appear as customers in serve and have orders. Passport and statistics already recognize Client as customer. Preserve the spelling |
-| Livreur | 3, 5, 7, 9 | These are the four staff IDs in serve. The new seed labels them administrator. Delivery duties alone do not authorize administrator access. Preserve Livreur with no credentials pending an explicit decision |
+| Livreur | 3, 5, 7, 9 | These are the four staff IDs in serve. The revised seed preserves Livreur with no credentials. Assignment duties confer no administrator rights |
 
 The legacy database has no quantity field. The checked-in seed specifies 1 for every matching row. The first pass checks the line count, distinct keys and all 10 combinations of order ID, user, dish, total and date. It stops on a mismatch. Review the one-unit assumption against your records before approval. An existing quantity column takes precedence on subsequent runs. Invalid quantities stop the migration. Existing amounts, dates and identifiers are never rewritten.
 
@@ -90,10 +90,10 @@ If an interrupted run left its procedure, inspect `SHOW CREATE PROCEDURE Restaur
 
 ## Local account setup
 
-Use a private interactive PowerShell terminal. The [local tool](../webapp_serverside/scripts/restaurant-account.js) reads the existing backend configuration, requires loopback MySQL and prompts with echo disabled. Never put the credentials in SQL, command arguments, a file or chat. Use separate unique addresses and passwords. Passwords require at least 12 characters after trimming and no more than 72 UTF-8 bytes. The tool uses bcrypt cost 12 and a fresh salt, parameterized writes and a transaction. It refuses to overwrite an existing email or hash.
+Open a private interactive PowerShell terminal at the checkout root. The [local tool](../webapp_serverside/scripts/restaurant-account.js) reads the existing backend configuration, requires loopback MySQL and prompts with echo disabled. Never put the credentials in SQL, command arguments, a file or chat. Use separate unique addresses and passwords. Passwords require at least 12 characters after trimming and no more than 72 UTF-8 bytes. The tool uses bcrypt cost 12 and a fresh salt, parameterized writes and a transaction. It refuses to overwrite an existing email or hash.
 
 ```powershell
-Set-Location C:\Users\mathp\Documents\GitHub\S5_Adv_WeB_Projet\webapp_serverside
+Set-Location .\webapp_serverside
 node scripts/restaurant-account.js administrator
 ```
 
@@ -104,9 +104,7 @@ node scripts/restaurant-account.js customer 1
 node scripts/restaurant-account.js verify
 ```
 
-If the project owner explicitly designates an existing Livreur as administrator, the alternative syntax is `node scripts/restaurant-account.js administrator ID` with the reviewed numeric ID. This changes that one role, preserves both serve links and restaurant association, and creates no extra user. The tool refuses customer-to-admin promotion. Skip this option unless the change is intended.
-
-The optional finalization pass uses `CALL matking_upgrade_001(TRUE, TRUE);` only after a new review, backup and successful provisioning of **every** account. It checks email presence/shape and bcrypt format before enforcing both NOT NULL constraints. This format check cannot establish ownership or validate passwords. Leave finalization pending while delivery staff lack an approved login role. The current user CRUD insert also omits credentials and will require separate work before finalization. Its inner join omits users without restaurants. The existing registration page permits administrator selection. These pre-existing issues remain outside Sprint 1.1.
+The `administrator ID` variant accepts only unused administrator or admin records. It refuses to promote a Livreur or customer. Keep the migration's second argument FALSE. The historical optional NOT NULL pass conflicts with staff records that intentionally have no login. Migration 001 targets the original role set. Do not apply it to a populated current installation with new role aliases.
 
 ## Persistent validation after migration
 
@@ -124,11 +122,4 @@ Start the backend with `npm.cmd start` from webapp_serverside and the frontend w
 | Assignments | Staff 3, 5, 7, 9 have 3, 3, 2, 2 assigned customers and 5, 5, 3, 4 orders worth €112, €113, €63, €92 respectively. Customer overlap makes these totals non-additive |
 | Daily | 10–14 January 2024 have two orders each, worth €48, €44, €38, €42 and €50. Day 10 alone averages €24 |
 
-For a controlled multi-dish check after approval, use a unique test order ID and two existing dishes for the same customer. Verify the ID is unused. Prefer a transaction rolled back on the same connection for SQL checks. HTTP requests use separate connections and cannot see uncommitted rows. For HTTP validation use a temporary committed order only if still needed, with a unique ID, cleanup in a finally block matching both full keys, and a final baseline check. Two lines of quantities 2 and 1 repeating €30 should add one order, two lines, three units and €30 to the overview and that customer's spending. Each assigned staff row should increase once. Never modify a real order for this test.
-
-## Verification status before approval
-
-- Completed read-only inspection, seed comparison and independent aggregate checks on the persistent database. The values above are a baseline, not a migrated dashboard result.
-- MySQL Shell parsed the six SQL statements offline, including the procedure body. Server execution, privileges, DDL behavior and repeat execution remain untested.
-- Node syntax passed. The tool refused the old schema before prompting. Isolated MySQL temporary tables and the Sprint 1 test adapter passed bcrypt provisioning, duplicate-email and role guards, login, restored sessions, access controls, counts, spending, assignments, date checks and refresh. Inputs were generated in memory. Temporary tables were removed and persistent checksums matched. Interactive terminal entry remains untested.
-- No migrated persistent login, browser refresh, date filter or multi-dish API result has been verified. No frontend or application runtime code was changed.
+Use `npm.cmd run test:final:mysql` for a controlled multi-dish check in a separate disposable schema. See the [test guide](../webapp_serverside/README.md#tests) for permissions and isolation.

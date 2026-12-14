@@ -13,6 +13,7 @@
       <p v-else-if="error" class="crud-panel" role="alert">{{ error }}</p>
       <form v-else class="crud-panel" @submit.prevent="validateOrder">
         <h2 class="section-title">1. Choose your dishes</h2>
+        <p v-if="!dishes.length" class="crud-note">No dishes are available right now.</p>
         <div class="dish-list">
           <div v-for="dish in dishes" :key="dish.dish_id" class="dish-row" :class="{ selected: quantityOf(dish) > 0 }">
             <div class="dish-info">
@@ -30,24 +31,25 @@
           </div>
         </div>
 
-        <h2 class="section-title">2. Delivery details</h2>
+        <h2 class="section-title">2. Table and billing details</h2>
         <div class="crud-form-grid">
           <div class="crud-field">
             <label for="new-order-table">Table</label>
-            <input id="new-order-table" v-model="form.order_table" type="number" min="1" step="1" required />
+            <input id="new-order-table" v-model="form.order_table" type="number" min="1" max="2147483647" step="1" required />
           </div>
           <div class="crud-field crud-field-wide">
             <label for="new-order-address">Billing address</label>
-            <textarea id="new-order-address" v-model="form.order_AdressBill" rows="2" maxlength="50" required></textarea>
+            <textarea id="new-order-address" v-model.trim="form.order_AdressBill" rows="2" maxlength="50" required></textarea>
           </div>
         </div>
 
+        <p v-if="draftError" class="crud-status" role="alert">{{ draftError }}</p>
         <p class="order-total">
           {{ itemCount }} item{{ itemCount === 1 ? '' : 's' }} selected ·
           Total: <strong>{{ total.toFixed(2) }} EUR</strong>
         </p>
         <div class="crud-actions">
-          <button type="submit" class="crud-button" :disabled="itemCount === 0">Validate order</button>
+          <button type="submit" class="crud-button" :disabled="itemCount === 0">Review order</button>
           <router-link :to="{ name: 'MyOrders' }" class="crud-button crud-button-secondary">Cancel</router-link>
         </div>
       </form>
@@ -72,6 +74,7 @@ export default {
       MAX_QUANTITY,
       dishes: [],
       quantities: {},
+      draftError: '',
       form: { order_table: '', order_AdressBill: '' },
       loading: true,
       error: ''
@@ -101,10 +104,10 @@ export default {
       return
     }
     try {
-      this.dishes = (await apiGet('/dishes')) || []
+      this.dishes = ((await apiGet('/dishes')) || []).filter(dish => dish.dish_price != null && dish.dish_price >= 0)
 
       // Restore the draft when coming back from the payment page.
-      const draft = getOrderDraft()
+      const draft = getOrderDraft(this.auth.currentUser.user_id)
       if (draft) {
         const restored = {}
         for (const item of draft.items) {
@@ -135,17 +138,21 @@ export default {
     },
     validateOrder() {
       if (this.itemCount === 0) return
-      saveOrderDraft({
-        items: this.selectedDishes.map(dish => ({
-          dish_id: dish.dish_id,
-          dish_name: dish.dish_name,
-          dish_price: dish.dish_price,
-          quantity: dish.quantity
-        })),
-        order_table: this.form.order_table,
-        order_AdressBill: this.form.order_AdressBill
-      })
-      this.$router.push({ name: 'OrderPayment' })
+      if (!this.form.order_AdressBill.trim()) {
+        this.draftError = 'Enter a billing address.'
+        return
+      }
+      try {
+        saveOrderDraft(this.auth.currentUser.user_id, {
+          items: this.selectedDishes.map(({ dish_id, dish_name, dish_price, quantity }) =>
+            ({ dish_id, dish_name, dish_price, quantity })),
+          order_table: this.form.order_table,
+          order_AdressBill: this.form.order_AdressBill
+        })
+        this.$router.push({ name: 'OrderPayment' })
+      } catch {
+        this.draftError = 'Could not save your order. Allow browser storage and use localhost or HTTPS.'
+      }
     }
   }
 }

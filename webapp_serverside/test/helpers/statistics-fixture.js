@@ -82,7 +82,7 @@ async function openFixture() {
     pool.getConnection = async () => pinnedConnection;
     patched = true;
 
-    const password = 'Temporary-statistics-fixture-only';
+    const password = require('node:crypto').randomUUID();
     const hash = await bcrypt.hash(password, 4);
     async function reset() {
       await connection.query('DELETE FROM serve');
