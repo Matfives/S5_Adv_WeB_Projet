@@ -5,6 +5,7 @@ const { Writable } = require('node:stream');
 const { once } = require('node:events');
 const bcrypt = require('bcrypt');
 require('dotenv').config({ path: path.join(__dirname, '../.env'), quiet: true });
+const { validEmail, validPassword } = require('../config/accounts');
 const pool = require('../config/database');
 
 class LocalError extends Error {}
@@ -34,9 +35,9 @@ async function provision(connection, role, id, name, email, password) {
   check(['administrator', 'customer'].includes(role), 'Unknown role.');
   check(id || (role === 'administrator' && name && name.trim() && name.length <= 50),
     'A new administrator needs a display name of 1–50 characters.');
-  check(/^[^\s@]+@[^\s@]+$/.test(email) && email.length <= 100 && email === email.trim().toLowerCase(),
+  check(validEmail(email) && email === email.trim().toLowerCase(),
     'Enter a valid email address of at most 100 characters.');
-  check(password.trim().length >= 12 && Buffer.byteLength(password) <= 72,
+  check(validPassword(password),
     'Use at least 12 non-padding characters and at most 72 UTF-8 bytes.');
   const hash = await bcrypt.hash(password, 12);
   await connection.beginTransaction();
@@ -47,7 +48,7 @@ async function provision(connection, role, id, name, email, password) {
         [id]);
       check(account && account.unused, 'Account absent or credentials already present. No reset performed.');
       const current = account.user_type.trim().toLowerCase();
-      const allowed = role === 'administrator' ? ['livreur', 'admin', 'administrator'] : ['customer', 'client'];
+      const allowed = role === 'administrator' ? ['admin', 'administrator'] : ['customer', 'client'];
       check(allowed.includes(current), 'This role change requires a separate account review.');
       const [result] = await connection.execute(
         'UPDATE Users SET user_email = ?, user_password_hash = ?, user_type = ? WHERE user_id = ? AND user_email IS NULL AND user_password_hash IS NULL',

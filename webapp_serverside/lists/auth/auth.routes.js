@@ -1,17 +1,9 @@
 const express = require('express');
-const bcrypt = require('bcrypt');
+const { normalizeRole, accountInput, problem } = require('../../config/accounts');
 const passport = require('../../config/passport');
-const pool = require('../../config/database');
+const users = require('../user/user.repository');
 
 const router = express.Router();
-const SALT_ROUNDS = 10;
-
-function normalizeRole(rawRole) {
-  const value = String(rawRole || 'customer').trim().toLowerCase();
-  if (value === 'admin' || value === 'administrator') return 'administrator';
-  if (value === 'client' || value === 'customer') return 'customer';
-  return null;
-}
 
 function requireAuth(req, res, next) {
   if (req.isAuthenticated && req.isAuthenticated()) {
@@ -33,82 +25,24 @@ function requireRole(...allowedRoles) {
   };
 }
 
-// POST /api/auth/register
+// Only the administrator directory can choose a new user's role.
 router.post('/register', async (req, res, next) => {
-  try {
-    const {
-      user_name,
-      email,
-      password,
-      role,
-      user_phone = null,
-      user_birthdate = null,
-      user_city = null,
-      rest_id = null
-    } = req.body;
-
-    const cleanName = String(user_name || '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanPassword = String(password || '');
-    const resolvedRole = normalizeRole(role || 'customer');
-
-    if (!cleanName || !cleanEmail || !cleanPassword) {
-      return res.status(400).json({ error: 'Name, email and password are required.' });
+  const body = req.body || {};
+  for (const field of ['role', 'user_type']) {
+    if (field in body && normalizeRole(body[field]) !== 'customer') {
+      throw problem(403, 'Public registration is limited to customers.');
     }
-    if (cleanPassword.length < 4) {
-      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
-    }
-    if (!resolvedRole) {
-      return res.status(400).json({ error: 'Role must be customer or administrator.' });
-    }
-
-    const [existing] = await pool.query(
-      'SELECT user_id FROM Users WHERE LOWER(user_email) = ? LIMIT 1',
-      [cleanEmail]
-    );
-    if (existing.length > 0) {
-      return res.status(409).json({ error: 'Email already used.' });
-    }
-
-    const passwordHash = await bcrypt.hash(cleanPassword, SALT_ROUNDS);
-
-    const [result] = await pool.query(
-      `INSERT INTO Users
-        (user_name, user_email, user_password_hash, user_type, user_phone, user_birthdate, user_city, rest_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        cleanName,
-        cleanEmail,
-        passwordHash,
-        resolvedRole,
-        user_phone || null,
-        user_birthdate || null,
-        user_city || null,
-        rest_id || null
-      ]
-    );
-
-    const createdUser = {
-      user_id: result.insertId,
-      user_name: cleanName,
-      user_email: cleanEmail,
-      user_type: resolvedRole,
-      user_phone: user_phone || null,
-      user_birthdate: user_birthdate || null,
-      user_city: user_city || null,
-      rest_id: rest_id || null
-    };
-
-    req.login(createdUser, (err) => {
-      if (err) return next(err);
-      return res.status(201).json({
-        user: createdUser,
-        role: resolvedRole
-      });
-    });
-  } catch (err) {
-    return next(err);
   }
+  const input = await accountInput({
+    user_name: body.user_name, user_type: 'customer', user_email: body.email,
+    password: body.password, user_phone: body.user_phone,
+    user_birthdate: body.user_birthdate, user_city: body.user_city
+  });
+  const user = await users.createUser(input);
+  req.login(user, error => {
+    if (error) return next(error);
+    res.status(201).json({ user, role: 'customer' });
+  });
 });
 
 // POST /api/auth/login
@@ -123,7 +57,7 @@ router.post('/login', (req, res, next) => {
       if (loginErr) return next(loginErr);
       return res.json({
         user,
-        role: normalizeRole(user.user_type) || 'customer'
+        role: normalizeRole(user.user_type)
       });
     });
   })(req, res, next);
@@ -157,7 +91,7 @@ router.get('/me', (req, res) => {
   return res.json({
     isAuthenticated: true,
     user: req.user,
-    role: normalizeRole(req.user.user_type) || 'customer'
+    role: normalizeRole(req.user.user_type)
   });
 });
 

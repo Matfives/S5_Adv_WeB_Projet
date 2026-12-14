@@ -2,12 +2,12 @@
   <div class="crud-page">
     <Navbar />
     <main class="crud-content">
-      <p class="crud-subtitle">ORDER ADMINISTRATION</p>
+      <p class="crud-subtitle">{{ isAdmin ? 'ORDER ADMINISTRATION' : 'MY ORDERS' }}</p>
       <div class="crud-toolbar">
         <h1 class="crud-heading">{{ order ? `Order ${order.order_id}` : loading ? 'Loading...' : 'Order not found' }}</h1>
         <div class="crud-actions">
-          <router-link :to="{ name: 'AdminOrders' }" class="crud-button crud-button-secondary">Back to orders</router-link>
-          <router-link v-if="order" :to="editLocation" class="crud-button">Edit</router-link>
+          <router-link :to="{ name: isAdmin ? 'AdminOrders' : 'MyOrders' }" class="crud-button crud-button-secondary">Back to orders</router-link>
+          <router-link v-if="order && isAdmin" :to="editLocation" class="crud-button">Edit</router-link>
         </div>
       </div>
 
@@ -23,7 +23,7 @@
           <dt>Time</dt><dd>{{ order.order_hour }}</dd>
           <dt>Table</dt><dd>{{ order.order_table }}</dd>
           <dt>Billing address</dt><dd>{{ order.order_AdressBill }}</dd>
-          <dt>Total</dt><dd>{{ order.order_finalSum.toFixed(2) }} EUR</dd>
+          <dt>Total</dt><dd>{{ order.order_finalSum == null ? '—' : order.order_finalSum.toFixed(2) + ' EUR' }}</dd>
         </dl>
       </section>
       <p v-else-if="loading" class="crud-panel" role="status">Loading order...</p>
@@ -44,17 +44,27 @@ export default {
     return { order: null, loading: true, error: '' }
   },
   computed: {
+    isAdmin() { return this.$route.name === 'AdminOrderDetail' },
     editLocation() {
       return this.order ? orderLocation('AdminOrderEdit', this.order) : null
     }
   },
-  async mounted() {
-    try {
-      this.order = await fetchOrderRow(this.$route)
-    } catch {
-      this.error = 'Unable to load this order. Check that the backend is running.'
-    } finally {
-      this.loading = false
+  watch: {
+    '$route.fullPath': { immediate: true, handler: 'load' }
+  },
+  methods: {
+    async load(path) {
+      this.order = null
+      this.error = ''
+      this.loading = true
+      try {
+        const row = await fetchOrderRow(this.$route)
+        if (this.$route.fullPath === path) this.order = row
+      } catch (error) {
+        this.error = error.message
+      } finally {
+        if (this.$route.fullPath === path) this.loading = false
+      }
     }
   }
 }

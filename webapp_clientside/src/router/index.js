@@ -111,6 +111,12 @@ const routes = [
     meta: { role: 'customer' }
   },
   {
+    path: '/my-orders/:orderId',
+    name: 'MyOrderDetail',
+    component: () => import('@/views/OrderDetailView.vue'),
+    meta: { role: 'customer' }
+  },
+  {
     path: '/admin',
     name: 'AdminDashboard',
     component: () => import('@/views/AdminDashboardView.vue'),

@@ -1,4 +1,14 @@
+const { randomUUID } = require('node:crypto');
+const { normalizeRole, problem } = require('../../config/accounts');
 const repo = require('./order.repository');
+
+function positiveInt(value) {
+  return Number.isInteger(value) && value > 0 && value <= 2147483647;
+}
+
+function customerScope(req) {
+  return normalizeRole(req.user.user_type) === 'customer' ? req.user.user_id : null;
+}
 
 function format(order) {
   return {
@@ -11,7 +21,7 @@ function parseKeys(req, res) {
   const orderId = String(req.params.orderId || '').trim();
   const userId = Number(req.params.userId);
   const dishId = Number(req.params.dishId);
-  if (!orderId || !Number.isInteger(userId) || !Number.isInteger(dishId)) {
+  if (!orderId || !positiveInt(userId) || !positiveInt(dishId)) {
     res.status(400).json({ error: 'Invalid order identifiers.' });
     return null;
   }
@@ -23,7 +33,7 @@ function validateFields(b, res) {
   const sum = Number(b.order_finalSum);
   const quantity = b.order_quantity === '' || b.order_quantity == null ? 1 : Number(b.order_quantity);
   const table = b.order_table === '' || b.order_table == null ? null : Number(b.order_table);
-  if (!Number.isInteger(quantity) || quantity < 1) {
+  if (!positiveInt(quantity)) {
     res.status(400).json({ error: 'order_quantity must be a whole number of at least 1.' });
     return null;
   }
@@ -39,7 +49,7 @@ function validateFields(b, res) {
     res.status(400).json({ error: 'order_hour must use the HH:MM format.' });
     return null;
   }
-  if (table !== null && !Number.isInteger(table)) {
+  if (table !== null && !positiveInt(table)) {
     res.status(400).json({ error: 'order_table must be a number.' });
     return null;
   }
@@ -55,7 +65,7 @@ function validateFields(b, res) {
 
 async function getOrders(req, res, next) {
   try {
-    res.json((await repo.getAllOrders()).map(format));
+    res.json((await repo.getAllOrders(customerScope(req))).map(format));
   } catch (error) {
     next(error);
   }
@@ -65,6 +75,10 @@ async function getOrder(req, res, next) {
   try {
     const keys = parseKeys(req, res);
     if (!keys) return;
+    const owner = customerScope(req);
+    if (owner !== null && keys.userId !== owner) {
+      return res.status(403).json({ error: 'You may only view your own orders.' });
+    }
     const order = await repo.getOrderByKeys(keys.orderId, keys.userId, keys.dishId);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
     res.json(format(order));
@@ -79,11 +93,11 @@ async function createOrder(req, res, next) {
     const userId = Number(b.user_id);
     const dishId = Number(b.dish_id);
     const orderId = String(b.order_id || '').trim();
-    if (!Number.isInteger(userId) || !Number.isInteger(dishId)) {
+    if (!positiveInt(userId) || !positiveInt(dishId)) {
       return res.status(400).json({ error: 'user_id and dish_id are required.' });
     }
-    if (!orderId) {
-      return res.status(400).json({ error: 'order_id is required.' });
+    if (!orderId || orderId.length > 50 || /^CMD-[0-9a-f-]{36}$/i.test(orderId)) {
+      return res.status(400).json({ error: 'Enter an order ID of 1–50 characters outside the reserved checkout format.' });
     }
     const fields = validateFields(b, res);
     if (!fields) return;
@@ -120,52 +134,30 @@ async function deleteOrder(req, res, next) {
   }
 }
 
-// Customer checkout. Body: { user_id, items: [{ dish_id, quantity }], order_table, order_AdressBill }
-async function checkout(req, res, next) {
-  try {
-    const b = req.body || {};
-    const userId = Number(b.user_id);
-    const table = Number(b.order_table);
-    const address = String(b.order_AdressBill || '').trim();
-    const rawItems = Array.isArray(b.items) ? b.items : [];
+// The session supplies the owner. Prices are fetched inside the transaction.
+async function checkout(req, res) {
+  const b = req.body || {};
+  const userId = req.user.user_id;
+  if (b.user_id !== undefined && b.user_id !== userId) throw problem(403, 'You may only order for yourself.');
+  if (!positiveInt(b.order_table)) throw problem(400, 'Enter a positive table number.');
+  const address = typeof b.order_AdressBill === 'string' ? b.order_AdressBill.trim() : '';
+  if (!address || address.length > 50) throw problem(400, 'Enter a billing address of at most 50 characters.');
+  if (!Array.isArray(b.items) || !b.items.length) throw problem(400, 'Select at least one dish.');
 
-    if (!Number.isInteger(userId)) {
-      return res.status(400).json({ error: 'user_id is required.' });
-    }
-
-    // Merge duplicate dishes by adding their quantities.
-    const merged = new Map();
-    for (const raw of rawItems) {
-      const dishId = Number(raw && raw.dish_id);
-      const quantity = Number(raw && raw.quantity);
-      if (!Number.isInteger(dishId) || !Number.isInteger(quantity) || quantity < 1) {
-        return res.status(400).json({ error: 'Each item needs a dish_id and a quantity of at least 1.' });
-      }
-      merged.set(dishId, (merged.get(dishId) || 0) + quantity);
-    }
-    const items = [...merged].map(([dish_id, quantity]) => ({ dish_id, quantity }));
-
-    if (items.length === 0) {
-      return res.status(400).json({ error: 'The order must contain at least one dish.' });
-    }
-    if (items.some(item => item.quantity > 20)) {
-      return res.status(400).json({ error: 'The quantity of a dish cannot exceed 20.' });
-    }
-    if (!Number.isInteger(table) || table < 1) {
-      return res.status(400).json({ error: 'order_table must be a positive number.' });
-    }
-    if (!address || address.length > 50) {
-      return res.status(400).json({ error: 'order_AdressBill is required (50 characters max).' });
-    }
-
-    const result = await repo.createCheckout(userId, items, table, address);
-    if (result.error) {
-      return res.status(result.status).json({ error: result.error });
-    }
-    res.status(201).json(result);
-  } catch (error) {
-    next(error);
+  const merged = new Map();
+  for (const item of b.items) {
+    if (!positiveInt(item?.dish_id) || !positiveInt(item.quantity)) throw problem(400, 'Check the dish and quantity.');
+    const quantity = (merged.get(item.dish_id) || 0) + item.quantity;
+    if (quantity > 20) throw problem(400, 'The maximum per dish is 20.');
+    merged.set(item.dish_id, quantity);
   }
+  const items = [...merged].map(([dish_id, quantity]) => ({ dish_id, quantity }));
+  const token = b.checkoutId === undefined ? randomUUID() : b.checkoutId;
+  if (typeof token !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(token)) {
+    throw problem(400, 'Invalid checkout ID.');
+  }
+  const result = await repo.createCheckout(userId, 'CMD-' + token.toLowerCase(), items, b.order_table, address);
+  res.status(result.replayed ? 200 : 201).json(result);
 }
 
 module.exports = { getOrders, getOrder, createOrder, updateOrder, deleteOrder, checkout };

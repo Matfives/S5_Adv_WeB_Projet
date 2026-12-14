@@ -187,10 +187,11 @@ test('real MySQL 8 statistics + Express/Passport sessions on connection-local te
 
     await t.test('entirely empty database returns zero counts, NULL averages and empty sections', async () => {
       try {
-        for (const table of ['serve', 'order_', 'dish', 'Users', 'Restaurants']) await fixture.connection.query(`DELETE FROM ${table}`);
-        // Keep only an administrator so Passport can deserialize a real session.
-        await fixture.connection.query('INSERT INTO Users (user_id,user_name,user_email,user_password_hash,user_type) VALUES (10, ?, ?, ?, ?)',
-          ['Temporary admin', 'fixture-admin@example.invalid', 'not-used-for-login', 'administrator']);
+        // Keep the original signed-in account. Replacing its hash invalidates the session.
+        for (const table of ['serve', 'order_', 'dish']) await fixture.connection.query(`DELETE FROM ${table}`);
+        await fixture.connection.query('DELETE FROM Users WHERE user_id <> 10');
+        await fixture.connection.query('UPDATE Users SET rest_id = NULL WHERE user_id = 10');
+        await fixture.connection.query('DELETE FROM Restaurants');
         const data = await dashboard();
         assert.equal(data.overview.users, 1);
         assert.equal(data.overview.logicalOrders, 0);

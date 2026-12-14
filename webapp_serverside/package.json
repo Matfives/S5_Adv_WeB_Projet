@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test test/statistics.test.js",
+    "test:final:mysql": "node --test test/final.mysql.test.js",
     "test:serve:mysql": "node --test test/serve.mysql.test.js",
     "test:statistics:mysql": "node --test test/statistics.mysql.test.js"
   },
