@@ -33,7 +33,8 @@ export default {
           { to: '/restaurants', label: 'Restaurants' },
           { to: '/users', label: 'Users' },
           { to: '/dishes', label: 'Dishes' },
-          { to: '/admin/orders', label: 'Orders' }
+          { to: '/admin/orders', label: 'Orders' },
+          { to: '/admin/serve', label: 'Service Assignments' }
         ]
       }
 
@@ -46,6 +47,7 @@ export default {
       if (this.auth.role === 'customer') {
         links.push(
           { to: '/my-orders', label: 'My orders' },
+          { to: '/servers', label: 'My Service Team' },
           { to: '/profile', label: 'My profile' }
         )
       } else {

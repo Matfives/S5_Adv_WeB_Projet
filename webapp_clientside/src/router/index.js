@@ -117,6 +117,30 @@ const routes = [
     meta: { role: 'admin' }
   },
   {
+    path: '/admin/serve',
+    name: 'ServiceAssignments',
+    component: () => import('@/views/ServiceAssignmentsView.vue'),
+    meta: { role: 'admin' }
+  },
+  {
+    path: '/admin/serve/new',
+    name: 'ServiceAssignmentNew',
+    component: () => import('@/views/ServiceAssignmentFormView.vue'),
+    meta: { role: 'admin' }
+  },
+  {
+    path: '/admin/serve/:staffId/:customerId',
+    name: 'ServiceAssignmentDetail',
+    component: () => import('@/views/ServiceAssignmentDetailView.vue'),
+    meta: { role: 'admin' }
+  },
+  {
+    path: '/admin/serve/:staffId/:customerId/edit',
+    name: 'ServiceAssignmentEdit',
+    component: () => import('@/views/ServiceAssignmentFormView.vue'),
+    meta: { role: 'admin' }
+  },
+  {
     path: '/admin/orders',
     name: 'AdminOrders',
     component: () => import('@/views/OrdersView.vue'),
