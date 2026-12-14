@@ -47,7 +47,12 @@
         <div class="section-heading"><h2>Order overview</h2><p>{{ appliedPeriod }} · dates inclusive</p></div>
         <div class="kpi-grid">
           <article v-for="kpi in kpis" :key="kpi.label" class="kpi-card">
-            <h3>{{ kpi.label }}</h3><strong>{{ kpi.value }}</strong><p>{{ kpi.detail }}</p>
+            <h3>{{ kpi.label }}</h3>
+            <router-link v-if="kpi.to" :to="kpi.to" class="assignment-link" :aria-label="'Manage ' + kpi.value + ' service assignments'">
+              <strong>{{ kpi.value }} <span aria-hidden="true">↗</span></strong>
+            </router-link>
+            <strong v-else>{{ kpi.value }}</strong>
+            <p>{{ kpi.detail }}</p>
           </article>
         </div>
         <p class="metric-note">Recorded values count each order once. Orders with conflicting or missing totals are excluded from monetary sums and averages; their quantities and order counts remain included. A dash means no valid average is available.</p>
@@ -218,7 +223,7 @@ export default {
         { label: 'Quantities ordered', value: this.number(this.overview.totalQuantity), detail: 'Units across all selected dish lines' },
         { label: 'Customers with orders', value: this.number(this.overview.customersWithOrders), detail: 'Distinct customer accounts in period' },
         { label: 'Order lines', value: this.number(this.overview.orderLines), detail: 'One record per dish within an order' },
-        { label: 'Service assignments', value: this.number(this.overview.serviceAssignments), detail: 'All staff / customer associations' }
+        { label: 'Service assignments', value: this.number(this.overview.serviceAssignments), detail: 'Manage service assignments', to: '/admin/serve' }
       ]
     },
     displayedDishes() { return this.dashboard.bestSellingDishes.slice(0, 10) }
@@ -285,6 +290,8 @@ h1 { font-size: 32px; font-weight: 500; margin: 0; }
 .section-heading p { font-size: 12px; color: #655f57; margin: 0; }
 .kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .kpi-card { background: #f0e9df; padding: 21px; border-radius: 6px; border: 1px solid #e3dcd1; }
+.assignment-link { display: inline-block; color: inherit; text-underline-offset: 4px; }
+.assignment-link span { font-size: 16px; }
 .kpi-card h3 { margin: 0 0 12px; font-size: 13px; font-weight: 500; }
 .kpi-card strong { display: block; font-size: 28px; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .kpi-card p { margin: 10px 0 0; font-size: 12px; color: #655f57; line-height: 1.5; }

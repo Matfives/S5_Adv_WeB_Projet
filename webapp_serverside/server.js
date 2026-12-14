@@ -11,6 +11,7 @@ const dishRoutes = require('./lists/dish/dish.routes');
 const restaurantRoutes = require('./lists/restaurant/restaurant.routes');
 const userRoutes = require('./lists/user/user.routes');
 const orderRoutes = require('./lists/order/order.routes');
+const serveRoutes = require('./lists/serve/serve.routes');
 const statisticsRoutes = require('./lists/statistics/statistics.routes');
 
 const app = express();
@@ -48,6 +49,7 @@ app.use('/api/dishes', dishRoutes);
 app.use('/api/restaurants', restaurantRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/serve', serveRoutes);
 app.use('/api/statistics', statisticsRoutes);
 
 app.use((req, res) => {
